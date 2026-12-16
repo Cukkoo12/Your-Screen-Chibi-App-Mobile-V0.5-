@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_watcher_label">Your Screen Chibi — Home Screen Watcher</string>
+    <string name="home_watcher_description">Optional: Detects when you remove an app icon from your phone\'s front screen so Melo can catch the falling icon, sweep it off, and drop it into her trash can. Only observes your Home Launcher icon list and never reads private app content.</string>
+</resources>
