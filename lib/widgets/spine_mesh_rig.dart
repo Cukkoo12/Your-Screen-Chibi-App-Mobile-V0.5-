@@ -1033,6 +1033,9 @@ class _SpineMeshChibiRigState extends State<SpineMeshChibiRig>
         _turnPath = [widget.direction];
         _turnElapsed = 1.0;
       }
+    }
+    if (oldWidget.direction != widget.direction ||
+        oldWidget.rig4DirBasePath != widget.rig4DirBasePath) {
       _preloadAllDirections();
     }
     if (oldWidget.turnScaleX != widget.turnScaleX ||
@@ -1105,6 +1108,11 @@ class _SpineMeshChibiRigState extends State<SpineMeshChibiRig>
         _turnElapsed = (_turnElapsed + dt).clamp(0.0, totalTurn);
         changed = true;
       }
+    }
+    if (widget.preset == SpineMeshPreset.mergedRest &&
+        _turnElapsed >= (_turnPath.length - 1) * _turnStepSec) {
+      _ticker.stop();
+      _turnPath = [widget.direction];
     }
     if (!changed || !mounted) return;
 
@@ -1295,7 +1303,28 @@ class _SpineMeshPainter extends CustomPainter {
   ]);
   static final Uint16List _gridIndices = _buildGridIndices(_gx, _gy);
   static final Float32List _meshPositions = Float32List((_gx + 1) * (_gy + 1) * 2);
-  static final Float32List _meshUvs = Float32List((_gx + 1) * (_gy + 1) * 2);
+  // Bind rectangles are fixed per limb and direction. Keep the original
+  // double precision for positions and only round UVs to GPU precision.
+  static final _grids = <(Rect, int, int), (List<Offset>, Float32List)>{};
+
+  static (List<Offset>, Float32List) _buildGrid(Rect bounds, int w, int h) {
+    final points = <Offset>[];
+    final uvs = Float32List((_gx + 1) * (_gy + 1) * 2);
+    final sx = w / _master;
+    final sy = h / _master;
+    var index = 0;
+    for (var j = 0; j <= _gy; j++) {
+      final y = bounds.top + bounds.height * (j / _gy);
+      for (var i = 0; i <= _gx; i++) {
+        final x = bounds.left + bounds.width * (i / _gx);
+        points.add(Offset(x, y));
+        uvs[index++] = x * sx;
+        uvs[index++] = y * sy;
+      }
+    }
+    return (points, uvs);
+  }
+
   static final Expando<ui.ImageShader> _shaderCache =
       Expando<ui.ImageShader>('spine_mesh_shader');
   static final Paint _spritePaint = Paint()..filterQuality = FilterQuality.medium;
@@ -5082,23 +5111,15 @@ class _SpineMeshPainter extends CustomPainter {
     const int gx = _gx;
     const int gy = _gy;
     final positions = _meshPositions;
-    final uvs = _meshUvs;
-    final uvScaleX = img.width / _master;
-    final uvScaleY = img.height / _master;
-
+    final key = (bindBounds, img.width, img.height);
+    final (points, uvs) = _grids[key] ??=
+        _buildGrid(bindBounds, key.$2, key.$3);
     final transform = bone.prepareTransform();
-    int vi = 0;
-    for (int j = 0; j <= gy; j++) {
-      final fy = bindBounds.top + bindBounds.height * (j / gy);
-      for (int i = 0; i <= gx; i++) {
-        final fx = bindBounds.left + bindBounds.width * (i / gx);
-        final wp = transform(Offset(fx, fy));
-        positions[vi * 2] = wp.dx;
-        positions[vi * 2 + 1] = wp.dy;
-        uvs[vi * 2] = fx * uvScaleX;
-        uvs[vi * 2 + 1] = fy * uvScaleY;
-        vi++;
-      }
+    var index = 0;
+    for (final point in points) {
+      final wp = transform(point);
+      positions[index++] = wp.dx;
+      positions[index++] = wp.dy;
     }
 
     final vertices = ui.Vertices.raw(

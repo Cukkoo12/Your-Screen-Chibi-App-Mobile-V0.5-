@@ -15,6 +15,46 @@ import 'package:your_screen_chibi/widgets/spine_mesh_rig.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets('Landing keeps the active mesh animation mounted', (tester) async {
+    Widget avatar(int trigger) => MaterialApp(
+      home: Center(
+        child: ChibiAvatar(
+          pack: ChibiCharacterRegistry.activePack,
+          mood: ChibiMood.walking,
+          squashTrigger: trigger,
+        ),
+      ),
+    );
+    await tester.pumpWidget(avatar(0));
+    final rig = find.byType(SpineMeshChibiRig);
+    final state = tester.state(rig);
+    await tester.pumpWidget(avatar(1));
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(tester.state(rig), same(state));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(tester.state(rig), same(state));
+  });
+
+  testWidgets('Held sprites reuse images until their size changes', (tester) async {
+    Widget rig(double size) => MaterialApp(
+      home: Center(
+        child: ArticulatedChibiRig(
+          mood: ChibiMood.held,
+          holdZone: HoldZone.leftHand,
+          size: size,
+        ),
+      ),
+    );
+    await tester.pumpWidget(rig(160));
+    final images = find.byType(Image);
+    final initial = tester.widgetList<Image>(images).toSet();
+    expect(initial, isNotEmpty);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(tester.widgetList<Image>(images).where(initial.contains), isNotEmpty);
+    await tester.pumpWidget(rig(200));
+    expect(tester.widgetList<Image>(images).where(initial.contains), isEmpty);
+  });
+
   test('HoldZone hit-testing maps all 6 body parts accurately (both facings)', () {
     expect(
       HoldZone.fromNormalizedLocalPoint(0.50, 0.25, facingRight: true),
