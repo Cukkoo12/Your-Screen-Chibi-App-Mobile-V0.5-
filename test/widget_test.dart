@@ -391,6 +391,29 @@ void main() {
     expect(activeAssets(), contains('assets/chibis/v1/rig/12j_mouth_yawn.png'));
   });
 
+  test('Prepared limb transform maps both segments and the curved joint', () {
+    const bone = SpineBone2(
+      p0: Offset.zero,
+      p1: Offset(0, 40),
+      p2: Offset(0, 80),
+      rootOffset: Offset(3, 5),
+      angle1Rad: math.pi / 2,
+      bendRadius: 10,
+    );
+    final transform = bone.prepareTransform();
+    // A quarter turn sends the lower segment to the left. The midpoint
+    // of the quadratic bend lies 2.5 units above and left of the joint.
+    for (final (point, expected) in const [
+      (Offset(-4, 10), Offset(-1, 15)),
+      (Offset(0, 30), Offset(3, 35)),
+      (Offset(0, 40), Offset(0.5, 42.5)),
+      (Offset(0, 50), Offset(-7, 45)),
+      (Offset(-4, 80), Offset(-37, 41)),
+    ]) {
+      expect((transform(point) - expected).distance, lessThan(1e-9));
+    }
+  });
+
   test('SpineBone2 preserves identity at rest, C1 continuity at 85° bend, and volume-preserving stretch', () {
     const rest = SpineBone2(
       p0: Offset(512, 574),
